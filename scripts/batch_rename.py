@@ -42,5 +42,5 @@ def main():
             except OSError as e:
                 print(f"[FAIL] {f.name}: {e}")
 
-if __name__ == "__&#8203;main__":
+if __name__ == "__main__":
     main()
