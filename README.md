@@ -24,7 +24,7 @@
 
 1. 建虚拟环境：python -m venv .venv
 2. 激活：source .venv/Scripts/activate （Windows Git Bash）
-3. 安装依赖：python -m pip install fastapi uvicorn requests numpy pandas
+3. 安装依赖：python -m pip install -r requirements.txt
 4. 启动服务：uvicorn api.main:app --reload
 5. 浏览器打开：http://127.0.0.1:8000/health
 
