@@ -7,11 +7,13 @@
 - [x] 文档读取与切块：按行读取 `data/kb/*.txt`，跳过空行与标题行
 - [x] 本地向量化：`fastembed` + `BAAI/bge-small-zh-v1.5`（512 维，不需要 API key）
 - [x] 语义检索：余弦相似度，返回 Top3
-- [x] 阈值保护：最高分低于 0.35 时返回"知识库中没有相关内容"，避免模型基于无关资料编造
-- [x] 生成：DeepSeek `deepseek-chat`，prompt 限定"只根据资料回答"
+- [x] 阈值保护：最高分低于 0.35 时返回"知识库中没有相关内容"
+- [x] 生成：DeepSeek `deepseek-chat`，SYSTEM/USER 双层 prompt 限定"只根据资料回答"
+- [x] 代码分层：prompt 模板、大模型调用、业务流程拆成三个模块；调用层含超时 20s + 重试 2 次 + 异常兜底
 - [x] FastAPI 接口：`/health`、`/ask`
+- [x] 评测集：15 条问题（13 有答案 + 2 无答案），检索命中率 100%，端到端拒答率 100%
 
-未做：网页界面、Chroma 向量库、PDF 解析。当前是命令行 + API 的最小可演示版本。
+未做：网页界面、Chroma 向量库、PDF 解析、Agent。当前是命令行 + API 的最小可演示版本。
 
 ## 工作流程
 
@@ -19,10 +21,22 @@
 
 检索只负责粗略圈定范围，大模型负责从 Top3 中挑出真正相关的内容。实测中"RAG 是什么？"这个问题，检索第一名是 embedding.txt（0.553），rag.txt 只排第三（0.53），但生成阶段准确选用了 rag.txt 的内容。
 
+### 两道防线：为什么单一阈值不够
+
+系统对"知识库里没有答案"的问题有两层防护：
+
+1. **检索层阈值**：最高分低于 0.35 直接拒答。能拦住"成都今天天气"这类完全无关的问题（得分 0.323）。
+2. **生成层 prompt 约束**：对"Git 有哪些分支管理命令"这类问题，文档里有 Git/commit/push 等词，检索得分高达 0.546，阈值拦不住；但资料里实际没有分支命令，DeepSeek 依据 prompt 约束正确返回"资料中没有相关信息"。
+
+关键实测：该问题（0.546）与"怎么让模型别瞎编乱造"（0.563，有答案）只差 0.017——任何能拦住前者的阈值都会误杀后者。这证明"相关但无答案"无法靠调阈值解决，必须靠生成层的语义判断兜底。
+
 ## 目录结构
 
 - `api/main.py` — FastAPI 服务，启动时读取知识库并建索引，只做一次
+- `api/prompts.py` — prompt 模板：SYSTEM 放规则，USER 放资料与问题
+- `api/llm.py` — 大模型调用封装：超时、重试、异常处理
 - `data/kb/` — 3 篇知识库文档（rag / embedding / git）
+- `eval/` — 评测集与脚本：`testset.py`（15 条用例）、`run_eval.py`（检索命中率）、`test_generation.py`（端到端拒答验证）
 - `notes/` — 学习过程脚本：词频向量、真实 Embedding、检索、生成测试
 - `scripts/` — 批量重命名、关键词提取、HTTP 探测
 - `sql/` — SQLite 练习（JOIN、GROUP BY）
@@ -43,6 +57,16 @@ HF_ENDPOINT=https://hf-mirror.com HF_HUB_DISABLE_XET=1 python -m uvicorn api.mai
 ```
 
 测试 `/ask`：另开一个终端运行 `python notes/test_ask.py`，会发 POST 请求并打印 JSON 结果。
+
+## 运行评测
+
+```bash
+python eval/run_eval.py                          # 检索命中率，不需要 key
+export DEEPSEEK_API_KEY="你的key"                # 端到端测试需要 key
+PYTHONPATH=. python eval/test_generation.py      # 从项目根目录运行
+```
+
+`PYTHONPATH=.` 用于把项目根目录加入 Python 搜索路径，否则脚本找不到 `api` 包。
 
 ## 安全说明
 
