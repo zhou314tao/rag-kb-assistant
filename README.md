@@ -31,6 +31,10 @@
 
 关键实测：该问题（0.546）与"怎么让模型别瞎编乱造"（0.563，有答案）只差 0.017——任何能拦住前者的阈值都会误杀后者。这证明"相关但无答案"无法靠调阈值解决，必须靠生成层的语义判断兜底。
 
+### 一次未采纳的优化：Rerank
+
+尝试用 `BAAI/bge-reranker-base` 对检索 Top10 做二次排序（`notes/rerank_compare.py`、`eval/rerank_eval.py`）。结果：Top3 命中率仍为 13/13、拒答仍为 1/2，与未重排时持平。虽然"RAG 是什么？"这一条上重排把 rag.txt 从第三提到第一，但生成层本就从 Top3 中判断，Top1 顺序不影响最终答案；且该模型体积 1.04 GB，收益不足以抵消依赖成本，故未接入主链路。保留评测脚本作为决策依据。
+
 ## 目录结构
 
 - `app.py` — Streamlit 网页界面入口
@@ -38,8 +42,8 @@
 - `api/prompts.py` — prompt 模板：SYSTEM 放规则，USER 放资料与问题
 - `api/llm.py` — 大模型调用封装：超时、重试、异常处理
 - `data/kb/` — 3 篇知识库文档（rag / embedding / git）
-- `eval/` — 评测集与脚本：`testset.py`（15 条用例）、`run_eval.py`（检索命中率）、`test_generation.py`（端到端拒答验证）
-- `notes/` — 学习过程脚本：词频向量、真实 Embedding、检索、生成测试
+- `eval/` — 评测集与脚本：`testset.py`（15 条用例）、`run_eval.py`（检索命中率）、`test_generation.py`（端到端拒答验证）、`rerank_eval.py`（重排序对比实验）
+- `notes/` — 学习过程脚本：词频向量、真实 Embedding、检索、生成测试、Rerank 对比
 - `scripts/` — 批量重命名、关键词提取、HTTP 探测
 - `sql/` — SQLite 练习（JOIN、GROUP BY）
 - `data/sample/` — 早期占位样本，非知识库
