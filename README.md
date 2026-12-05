@@ -1,6 +1,6 @@
 # rag-kb-assistant
 
-文本知识库问答助手（RAG）。读取 `data/kb/` 下的文本，用本地 BGE 模型做语义检索，再调用 DeepSeek 基于检索结果生成答案，并返回引用来源。
+文本知识库问答助手（RAG）。读取 `data/kb/` 下的文本，用本地 BGE 模型做语义检索，再调用 DeepSeek 基于检索结果生成答案，并返回引用来源。提供 FastAPI 接口和 Streamlit 网页界面两种入口。
 
 ## 已实现
 
@@ -11,9 +11,10 @@
 - [x] 生成：DeepSeek `deepseek-chat`，SYSTEM/USER 双层 prompt 限定"只根据资料回答"
 - [x] 代码分层：prompt 模板、大模型调用、业务流程拆成三个模块；调用层含超时 20s + 重试 2 次 + 异常兜底
 - [x] FastAPI 接口：`/health`、`/ask`
+- [x] Streamlit 网页界面：输入问题、显示答案与引用来源，模型用 `@st.cache_resource` 只加载一次
 - [x] 评测集：15 条问题（13 有答案 + 2 无答案），检索命中率 100%，端到端拒答率 100%
 
-未做：网页界面、Chroma 向量库、PDF 解析、Agent。当前是命令行 + API 的最小可演示版本。
+未做：Chroma 向量库、PDF 解析、Agent。当前是最小可演示版本。
 
 ## 工作流程
 
@@ -32,6 +33,7 @@
 
 ## 目录结构
 
+- `app.py` — Streamlit 网页界面入口
 - `api/main.py` — FastAPI 服务，启动时读取知识库并建索引，只做一次
 - `api/prompts.py` — prompt 模板：SYSTEM 放规则，USER 放资料与问题
 - `api/llm.py` — 大模型调用封装：超时、重试、异常处理
@@ -42,21 +44,35 @@
 - `sql/` — SQLite 练习（JOIN、GROUP BY）
 - `data/sample/` — 早期占位样本，非知识库
 
+两种入口（网页与 API）复用同一套 `prompts.py` 与 `llm.py` 模块；检索流程各自实现，逻辑一致。
+
 ## 本地运行
 
 1. 建环境：`python -m venv .venv`，激活 `source .venv/Scripts/activate`
 2. 装依赖：`python -m pip install -r requirements.txt`
 3. 设置 key：`export DEEPSEEK_API_KEY="你的key"`（仅当前终端有效，切勿提交到仓库）
-4. 启动：`python -m uvicorn api.main:app --reload`
-5. 验证：访问 `http://127.0.0.1:8000/health`，应显示 `{"status":"ok"}`
 
-首次运行会下载约 95 MB 的 BGE 模型。国内网络若下载卡住，启动时加两个参数：
+### 启动网页界面（推荐演示用）
 
 ```bash
-HF_ENDPOINT=https://hf-mirror.com HF_HUB_DISABLE_XET=1 python -m uvicorn api.main:app --reload
+python -m streamlit run app.py
 ```
 
-测试 `/ask`：另开一个终端运行 `python notes/test_ask.py`，会发 POST 请求并打印 JSON 结果。
+浏览器打开 `http://localhost:8501`，输入问题即可看到答案与引用来源。首次启动会问是否接收邮件，留空回车跳过。
+
+### 启动 API 服务
+
+```bash
+python -m uvicorn api.main:app --reload
+```
+
+访问 `http://127.0.0.1:8000/health` 应显示 `{"status":"ok"}`。测试 `/ask`：另开一个终端运行 `python notes/test_ask.py`。
+
+首次运行会下载约 95 MB 的 BGE 模型。国内网络若下载卡住，在启动命令前加两个环境变量：
+
+```bash
+HF_ENDPOINT=https://hf-mirror.com HF_HUB_DISABLE_XET=1 python -m streamlit run app.py
+```
 
 ## 运行评测
 
