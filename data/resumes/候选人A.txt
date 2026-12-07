@@ -1,0 +1,5 @@
+姓名：候选人A
+学历：本科，计算机专业
+技能：Python、FastAPI、RAG、Embedding、DeepSeek API
+项目：独立完成本地知识库问答系统，用 BGE 模型做语义检索，调用大模型生成答案
+经历：用 Streamlit 做网页界面，用 Git/GitHub 管理代码

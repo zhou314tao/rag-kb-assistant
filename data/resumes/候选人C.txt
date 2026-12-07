@@ -1,0 +1,5 @@
+姓名：候选人C
+学历：本科，统计学专业
+技能：Python、Pandas、NumPy、SQL
+项目：用 Pandas 清洗数据并生成报表
+经历：无 RAG、无向量检索经验
